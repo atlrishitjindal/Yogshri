@@ -54,7 +54,10 @@ export default function Profile() {
   const handleLogout = () => {
     Alert.alert('Logout', 'Are you sure you want to logout?', [
       { text: 'Cancel' },
-      { text: 'Logout', style: 'destructive', onPress: async () => { await logout(); router.replace('/'); } },
+      { text: 'Logout', style: 'destructive', onPress: async () => {
+        await logout();
+        setTimeout(() => router.replace('/'), 100);
+      }},
     ]);
   };
 

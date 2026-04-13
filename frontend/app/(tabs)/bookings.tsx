@@ -5,7 +5,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
 import api from '../../utils/api';
 import { COLORS, SPACING } from '../../utils/theme';
 
@@ -40,7 +39,7 @@ export default function Bookings() {
     setRefreshing(false);
   };
 
-  useFocusEffect(useCallback(() => { fetchAll(); }, [selectedDate]));
+  useEffect(() => { fetchAll(); }, [selectedDate, activeTab]);
 
   const bookSession = async (scheduleId: string) => {
     try {
