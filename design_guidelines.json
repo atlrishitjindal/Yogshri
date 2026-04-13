@@ -1,0 +1,119 @@
+{
+  "app_name": "Glo Studio",
+  "design_philosophy": "Cool & minimal; Dark & premium. Deep space, layered grays, negative space. Sophisticated and exclusive fitness studio feel.",
+  "theme": "dark",
+  "archetype": "5_Jewel_and_Luxury",
+  "colors": {
+    "background": "#050505",
+    "surface": {
+      "level_1": "#121214",
+      "level_2": "#1A1A1E",
+      "glass": "rgba(18, 18, 20, 0.75)"
+    },
+    "primary": "#E2E8F0",
+    "primary_muted": "#94A3B8",
+    "secondary": "#334155",
+    "text": {
+      "headline": "#FFFFFF",
+      "body": "#CBD5E1",
+      "muted": "#64748B"
+    },
+    "border": {
+      "subtle": "#1E293B",
+      "focus": "#E2E8F0"
+    },
+    "status": {
+      "success": "#10B981",
+      "error": "#EF4444"
+    }
+  },
+  "typography": {
+    "fonts": {
+      "heading": "Cormorant Garamond",
+      "body": "Manrope"
+    },
+    "scale": {
+      "h1": "text-4xl tracking-tighter leading-none",
+      "h2": "text-2xl tracking-tight leading-tight",
+      "h3": "text-xl tracking-tight",
+      "body": "text-base leading-relaxed",
+      "caption": "text-sm",
+      "overline": "text-xs uppercase tracking-[0.2em] font-bold"
+    }
+  },
+  "spacing_and_layout": {
+    "philosophy": "Generous Spacing. Never crowd elements.",
+    "container_padding": "p-6 sm:p-8",
+    "section_gap": "gap-12 sm:gap-16",
+    "border_radius": "rounded-2xl for main cards, rounded-full for buttons/pills",
+    "grids": "Bento-style layouts for Dashboards"
+  },
+  "surfaces_and_effects": {
+    "cards": "Flat background (level_1), 1px solid subtle border, no heavy drop shadows. Rely on subtle inner strokes.",
+    "glassmorphism": "Used ONLY for Sticky Headers and Bottom Tab Bar. backdrop-blur-xl bg-[rgba(18,18,20,0.75)] border-t border-white/5.",
+    "buttons": "Primary: bg-primary text-background rounded-full. Secondary: bg-transparent border border-subtle text-text-body hover:bg-surface-level_2."
+  },
+  "components": {
+    "navigation": "Crystal glass bottom tab bar for mobile. Desktop uses a sticky glass header.",
+    "hero_section": "Dark overlay gradient on hero images (bg-black/40 to black/80 at the bottom) to ensure text contrast. H1 left-aligned.",
+    "class_browser": "Cardless or minimal border cards. Large image thumbnails (max-h-64) with rounded-xl. Floating 'Play' icon in corner.",
+    "calendar": "Dark minimal UI. Selected dates highlighted with a primary dot or subtle border ring. No loud blocks of color.",
+    "subscription_plans": "Tracing beam effect or a soft 1px white/20 gradient border on the 'Pro' tier card. Deep black interior.",
+    "ai_coach_chat": "Minimalist chat bubbles. AI uses surface_level_2 background. User uses subtle primary border with no background. Includes ai_coach_avatar image."
+  },
+  "animations": {
+    "interaction": "Smooth fading (opacity) and slight scaling (0.98) on press/click.",
+    "loading": "Subtle pulsing opacity on skeleton loaders. No bright flashes."
+  },
+  "accessibility": {
+    "contrast": "Ensure all text meets WCAG AA 4.5:1 ratio against dark grays.",
+    "testing": "All interactive elements MUST have data-testid attributes (e.g., data-testid='login-button', data-testid='class-card')."
+  },
+  "image_urls": {
+    "hero_onboarding": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/bf52023f-8438-4637-8748-77138bc02460/images/ceae4fb3741c83e6330443a867314f2be8697a7b8753140ae98c65746d8ea369.png",
+      "description": "Cinematic, moody silhouette yoga pose",
+      "usage": "Login screen or Main Dashboard Hero background"
+    },
+    "ai_coach_avatar": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/bf52023f-8438-4637-8748-77138bc02460/images/363e4efac2bcd1659d1a68518d8edde6329cd773a33a288e7bd16eec63a7fda1.png",
+      "description": "Minimalist glowing abstract orb",
+      "usage": "Avatar for the AI Yoga Coach chat interface"
+    },
+    "premium_bg": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/bf52023f-8438-4637-8748-77138bc02460/images/6eded94f142ac9c03f169de0b54b25df39146b7cc901d210b5ac0e52537328d3.png",
+      "description": "Dark abstract textured background",
+      "usage": "Background for Subscription page or Profile settings to add depth"
+    },
+    "class_thumbnail_1": {
+      "url": "https://images.unsplash.com/photo-1588286840104-8957b019727f",
+      "description": "Woman in white tank top doing yoga",
+      "usage": "Thumbnail for Vinyasa or Core class"
+    },
+    "class_thumbnail_2": {
+      "url": "https://images.unsplash.com/photo-1616279969096-54b228f5f103",
+      "description": "Woman in black tank top and leggings doing yoga",
+      "usage": "Thumbnail for Strength or Power Yoga class"
+    },
+    "instructor_profile": {
+      "url": "https://images.unsplash.com/photo-1589860518300-9eac95f784d9",
+      "description": "Woman smiling in black and white shirt",
+      "usage": "Instructor profile image"
+    },
+    "meditation_bg": {
+      "url": "https://images.unsplash.com/photo-1765278653685-ccbb6fe9e7ab",
+      "description": "Man meditating in white outfit",
+      "usage": "Thumbnail for Meditation/Mindfulness classes"
+    }
+  },
+  "instructions_to_main_agent": [
+    "You are building an EXPO REACT NATIVE app. Use NativeWind/Tailwind styling patterns applicable to React Native (e.g. View, Text, ScrollView, SafeAreaView).",
+    "Strictly follow the 'Midnight & Silver' cool/minimal dark palette. Do NOT use default blue or purple.",
+    "Headings must use 'Cormorant Garamond' (or a similar elegant serif if unavailable via Expo fonts), Body must use 'Manrope' or similar clean sans.",
+    "Use generous padding (p-6, p-8). Avoid cramped layouts.",
+    "Implement 'data-testid' on every touchable, button, and key visual element.",
+    "Bottom tabs and headers should use translucent glassmorphism effects (BlurView) with top/bottom 1px borders.",
+    "Hero images must have a dark gradient overlay so text remains legible (WCAG AA).",
+    "Never use placeholders for images. ALWAYS use the provided URLs from the 'image_urls' object."
+  ]
+}
