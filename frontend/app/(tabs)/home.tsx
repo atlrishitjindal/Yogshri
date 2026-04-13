@@ -17,13 +17,21 @@ export default function Home() {
   const { user } = useAuth();
   const router = useRouter();
   const [classes, setClasses] = useState<any[]>([]);
+  const [liveClasses, setLiveClasses] = useState<any[]>([]);
+  const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchData = async () => {
     try {
-      const { data } = await api.get('/classes');
-      setClasses(data);
+      const [classRes, liveRes, notifRes] = await Promise.all([
+        api.get('/classes'),
+        api.get('/live-classes'),
+        api.get('/notifications').catch(() => ({ data: { unread_count: 0 } })),
+      ]);
+      setClasses(classRes.data);
+      setLiveClasses(liveRes.data);
+      setUnreadNotifs(notifRes.data.unread_count || 0);
     } catch (e) {
       console.error(e);
     } finally {
@@ -55,11 +63,21 @@ export default function Home() {
             <Text style={styles.greeting}>Welcome back,</Text>
             <Text style={styles.userName}>{user?.name || 'Yogi'}</Text>
           </View>
-          <TouchableOpacity testID="home-profile-btn" onPress={() => router.push('/(tabs)/profile')}>
-            <View style={styles.avatar}>
-              <Ionicons name="person" size={20} color={COLORS.primaryMuted} />
-            </View>
-          </TouchableOpacity>
+          <View style={styles.headerRight}>
+            <TouchableOpacity testID="home-notif-btn" onPress={() => router.push('/notifications' as any)} style={styles.notifBtn}>
+              <Ionicons name="notifications-outline" size={22} color={COLORS.primaryMuted} />
+              {unreadNotifs > 0 && (
+                <View style={styles.notifBadge}>
+                  <Text style={styles.notifBadgeText}>{unreadNotifs > 9 ? '9+' : unreadNotifs}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity testID="home-profile-btn" onPress={() => router.push('/(tabs)/profile')}>
+              <View style={styles.avatar}>
+                <Ionicons name="person" size={20} color={COLORS.primaryMuted} />
+              </View>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Hero Banner */}
@@ -79,8 +97,8 @@ export default function Home() {
           {[
             { icon: 'grid-outline' as const, label: 'Browse', onPress: () => router.push('/(tabs)/classes') },
             { icon: 'calendar-outline' as const, label: 'Book', onPress: () => router.push('/(tabs)/bookings') },
+            { icon: 'videocam-outline' as const, label: 'Live', onPress: () => router.push('/live' as any) },
             { icon: 'chatbubble-outline' as const, label: 'AI Coach', onPress: () => router.push('/(tabs)/coach') },
-            { icon: 'star-outline' as const, label: 'Plans', onPress: () => router.push('/(tabs)/profile') },
           ].map((action, i) => (
             <TouchableOpacity key={i} testID={`quick-action-${action.label.toLowerCase()}`} style={styles.quickActionBtn} onPress={action.onPress}>
               <View style={styles.quickActionIcon}>
@@ -119,6 +137,36 @@ export default function Home() {
           </ScrollView>
         </View>
 
+        {/* Live Classes */}
+        {liveClasses.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Live Sessions</Text>
+              <TouchableOpacity testID="see-all-live" onPress={() => router.push('/live' as any)}>
+                <Text style={styles.seeAll}>See All</Text>
+              </TouchableOpacity>
+            </View>
+            {liveClasses.slice(0, 2).map((live, i) => (
+              <TouchableOpacity
+                key={live.id}
+                testID={`live-home-${i}`}
+                style={styles.liveCard}
+                activeOpacity={0.8}
+                onPress={() => router.push(`/live/${live.id}` as any)}
+              >
+                <View style={styles.liveCardContent}>
+                  <View style={[styles.liveStatusDot, { backgroundColor: live.status === 'live' ? '#EF4444' : COLORS.success }]} />
+                  <View style={styles.liveCardInfo}>
+                    <Text style={styles.liveCardTitle}>{live.class_title}</Text>
+                    <Text style={styles.liveCardMeta}>{live.instructor_name} · {live.status === 'live' ? 'Live Now' : 'Upcoming'}</Text>
+                  </View>
+                  <Ionicons name="play-circle-outline" size={28} color={COLORS.primary} />
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
         {/* Categories */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Explore Categories</Text>
@@ -149,6 +197,10 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: SPACING.lg, paddingTop: SPACING.md },
   greeting: { fontSize: 14, color: COLORS.textMuted },
   userName: { fontSize: 24, fontWeight: '300', color: COLORS.textHeadline, marginTop: 2 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  notifBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.surface2, alignItems: 'center', justifyContent: 'center' },
+  notifBadge: { position: 'absolute', top: 2, right: 2, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: '#EF4444', alignItems: 'center', justifyContent: 'center' },
+  notifBadgeText: { color: '#fff', fontSize: 9, fontWeight: '700' },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.surface2, alignItems: 'center', justifyContent: 'center' },
   heroBanner: { marginTop: SPACING.lg, marginHorizontal: SPACING.lg, borderRadius: 20, overflow: 'hidden', height: 220 },
   heroImage: { width: '100%', height: '100%' },
@@ -175,4 +227,10 @@ const styles = StyleSheet.create({
   categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.sm },
   categoryChip: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 9999, backgroundColor: COLORS.surface1, borderWidth: 1, borderColor: COLORS.borderSubtle },
   categoryText: { color: COLORS.textBody, fontSize: 14 },
+  liveCard: { backgroundColor: COLORS.surface1, borderWidth: 1, borderColor: COLORS.borderSubtle, borderRadius: 16, marginBottom: SPACING.sm },
+  liveCardContent: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md, gap: SPACING.md },
+  liveStatusDot: { width: 10, height: 10, borderRadius: 5 },
+  liveCardInfo: { flex: 1 },
+  liveCardTitle: { fontSize: 15, fontWeight: '500', color: COLORS.textHeadline },
+  liveCardMeta: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
 });

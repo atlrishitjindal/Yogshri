@@ -197,6 +197,11 @@ export default function Profile() {
                   <Text style={styles.menuItemText}>My Classes</Text>
                   <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
                 </TouchableOpacity>
+                <TouchableOpacity testID="instructor-schedule-btn" style={styles.menuItem} onPress={() => router.push('/instructor/schedule' as any)}>
+                  <Ionicons name="add-circle-outline" size={20} color={COLORS.primary} />
+                  <Text style={styles.menuItemText}>Create Schedule / Live</Text>
+                  <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+                </TouchableOpacity>
                 <TouchableOpacity testID="instructor-bookings-btn" style={styles.menuItem} onPress={() => router.push('/instructor/bookings' as any)}>
                   <Ionicons name="calendar-outline" size={20} color={COLORS.primary} />
                   <Text style={styles.menuItemText}>Student Bookings</Text>

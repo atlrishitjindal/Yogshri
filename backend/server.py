@@ -115,6 +115,26 @@ class PlanUpdate(BaseModel):
     features: List[str]
     is_popular: bool = False
 
+class ReviewCreate(BaseModel):
+    class_id: str
+    overall_rating: int
+    difficulty_accuracy: int
+    instructor_quality: int
+    content_quality: int
+    comment: Optional[str] = None
+
+class LiveClassCreate(BaseModel):
+    class_id: str
+    youtube_url: str
+    scheduled_at: str
+    description: Optional[str] = None
+
+class NotificationCreate(BaseModel):
+    user_id: str
+    title: str
+    message: str
+    type: str = "info"
+
 # Seed data
 async def seed_admin():
     admin_email = os.environ.get("ADMIN_EMAIL", "admin@glostudio.com").lower()
@@ -194,7 +214,7 @@ async def seed_data():
     # Seed test student
     student = await db.users.find_one({"email": "student@glostudio.com"})
     if not student:
-        await db.users.insert_one({
+        result = await db.users.insert_one({
             "email": "student@glostudio.com",
             "password_hash": hash_password("Student@123"),
             "name": "Alex Johnson",
@@ -203,6 +223,50 @@ async def seed_data():
             "avatar": "",
             "created_at": datetime.now(timezone.utc).isoformat()
         })
+        student_id = str(result.inserted_id)
+        # Seed welcome notification
+        await db.notifications.insert_many([
+            {"user_id": student_id, "title": "Welcome to Glo Studio!", "message": "Start exploring classes and book your first session.", "type": "welcome", "read": False, "created_at": datetime.now(timezone.utc).isoformat()},
+            {"user_id": student_id, "title": "Try AI Yoga Coach", "message": "Get personalized yoga tips from our AI-powered coach.", "type": "info", "read": False, "created_at": (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()},
+        ])
+
+    # Seed live classes
+    live_count = await db.live_classes.count_documents({})
+    if live_count == 0 and instructor:
+        inst_id = str(instructor["_id"]) if "_id" in instructor else instructor_id
+        first_class = await db.classes.find_one()
+        if first_class:
+            now = datetime.now(timezone.utc)
+            await db.live_classes.insert_many([
+                {
+                    "class_id": str(first_class["_id"]),
+                    "class_title": first_class["title"],
+                    "class_image": first_class.get("image_url", ""),
+                    "instructor_id": inst_id,
+                    "instructor_name": "Maya Chen",
+                    "youtube_url": "https://www.youtube.com/watch?v=v7AYKMP6rOE",
+                    "youtube_video_id": "v7AYKMP6rOE",
+                    "scheduled_at": (now + timedelta(hours=2)).isoformat(),
+                    "description": "Join Maya for a live morning flow session. All levels welcome!",
+                    "status": "scheduled",
+                    "viewers": 0,
+                    "created_at": now.isoformat()
+                },
+                {
+                    "class_id": str(first_class["_id"]),
+                    "class_title": "Evening Relaxation Flow",
+                    "class_image": "https://images.unsplash.com/photo-1616279969096-54b228f5f103?w=600",
+                    "instructor_id": inst_id,
+                    "instructor_name": "Maya Chen",
+                    "youtube_url": "https://www.youtube.com/watch?v=inpok4MKVLM",
+                    "youtube_video_id": "inpok4MKVLM",
+                    "scheduled_at": (now + timedelta(days=1, hours=5)).isoformat(),
+                    "description": "Wind down with a gentle restorative flow before bed.",
+                    "status": "scheduled",
+                    "viewers": 0,
+                    "created_at": now.isoformat()
+                }
+            ])
 
 # App lifecycle
 @asynccontextmanager
@@ -412,6 +476,13 @@ async def create_booking(data: BookingCreate, user: dict = Depends(get_current_u
     }
     result = await db.bookings.insert_one(booking)
     await db.schedules.update_one({"_id": ObjectId(data.schedule_id)}, {"$inc": {"booked_count": 1}})
+    # Create booking confirmation notification
+    await create_notification(
+        user["_id"],
+        "Booking Confirmed",
+        f"You're booked for {cls['title'] if cls else 'class'} on {schedule['date']} at {schedule['start_time']}. See you on the mat!",
+        "booking"
+    )
     booking["id"] = str(result.inserted_id)
     booking.pop("_id", None)
     return booking
@@ -647,6 +718,167 @@ async def get_progress(user: dict = Depends(get_current_user)):
         "categories": [{"name": c["_id"] or "Other", "count": c["count"]} for c in categories],
         "minutes_practiced": completed * 45
     }
+
+# ─── REVIEWS ROUTES ───
+@api_router.post("/reviews")
+async def create_review(data: ReviewCreate, user: dict = Depends(get_current_user)):
+    # Check if user already reviewed this class
+    existing = await db.reviews.find_one({"user_id": user["_id"], "class_id": data.class_id})
+    if existing:
+        # Update existing review
+        await db.reviews.update_one(
+            {"_id": existing["_id"]},
+            {"$set": {
+                "overall_rating": data.overall_rating,
+                "difficulty_accuracy": data.difficulty_accuracy,
+                "instructor_quality": data.instructor_quality,
+                "content_quality": data.content_quality,
+                "comment": data.comment or "",
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+        return {"message": "Review updated"}
+    review = {
+        "user_id": user["_id"],
+        "user_name": user["name"],
+        "class_id": data.class_id,
+        "overall_rating": max(1, min(5, data.overall_rating)),
+        "difficulty_accuracy": max(1, min(5, data.difficulty_accuracy)),
+        "instructor_quality": max(1, min(5, data.instructor_quality)),
+        "content_quality": max(1, min(5, data.content_quality)),
+        "comment": data.comment or "",
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.reviews.insert_one(review)
+    return {"message": "Review created"}
+
+@api_router.get("/reviews/{class_id}")
+async def get_reviews(class_id: str):
+    reviews = await db.reviews.find({"class_id": class_id}).sort("created_at", -1).to_list(50)
+    for r in reviews:
+        r["id"] = str(r.pop("_id"))
+    # Calculate averages
+    total = len(reviews)
+    if total > 0:
+        avg_overall = round(sum(r["overall_rating"] for r in reviews) / total, 1)
+        avg_difficulty = round(sum(r["difficulty_accuracy"] for r in reviews) / total, 1)
+        avg_instructor = round(sum(r["instructor_quality"] for r in reviews) / total, 1)
+        avg_content = round(sum(r["content_quality"] for r in reviews) / total, 1)
+    else:
+        avg_overall = avg_difficulty = avg_instructor = avg_content = 0
+    return {
+        "reviews": reviews,
+        "total": total,
+        "averages": {
+            "overall": avg_overall,
+            "difficulty_accuracy": avg_difficulty,
+            "instructor_quality": avg_instructor,
+            "content_quality": avg_content
+        }
+    }
+
+# ─── NOTIFICATIONS ROUTES ───
+@api_router.get("/notifications")
+async def get_notifications(user: dict = Depends(get_current_user)):
+    notifs = await db.notifications.find({"user_id": user["_id"]}).sort("created_at", -1).to_list(50)
+    for n in notifs:
+        n["id"] = str(n.pop("_id"))
+    unread = sum(1 for n in notifs if not n.get("read", False))
+    return {"notifications": notifs, "unread_count": unread}
+
+@api_router.put("/notifications/{notif_id}/read")
+async def mark_notification_read(notif_id: str, user: dict = Depends(get_current_user)):
+    await db.notifications.update_one(
+        {"_id": ObjectId(notif_id), "user_id": user["_id"]},
+        {"$set": {"read": True}}
+    )
+    return {"message": "Marked as read"}
+
+@api_router.put("/notifications/read-all")
+async def mark_all_read(user: dict = Depends(get_current_user)):
+    await db.notifications.update_many(
+        {"user_id": user["_id"], "read": False},
+        {"$set": {"read": True}}
+    )
+    return {"message": "All marked as read"}
+
+# Helper to create notifications
+async def create_notification(user_id: str, title: str, message: str, ntype: str = "info"):
+    await db.notifications.insert_one({
+        "user_id": user_id,
+        "title": title,
+        "message": message,
+        "type": ntype,
+        "read": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    })
+
+# ─── LIVE CLASSES ROUTES ───
+@api_router.post("/live-classes")
+async def create_live_class(data: LiveClassCreate, user: dict = Depends(get_current_user)):
+    if user["role"] not in ["instructor", "admin"]:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    cls = await db.classes.find_one({"_id": ObjectId(data.class_id)})
+    if not cls:
+        raise HTTPException(status_code=404, detail="Class not found")
+    # Extract YouTube video ID
+    yt_url = data.youtube_url
+    video_id = ""
+    if "youtu.be/" in yt_url:
+        video_id = yt_url.split("youtu.be/")[-1].split("?")[0]
+    elif "watch?v=" in yt_url:
+        video_id = yt_url.split("watch?v=")[-1].split("&")[0]
+    elif "live/" in yt_url:
+        video_id = yt_url.split("live/")[-1].split("?")[0]
+    elif "embed/" in yt_url:
+        video_id = yt_url.split("embed/")[-1].split("?")[0]
+    else:
+        video_id = yt_url
+    live_doc = {
+        "class_id": data.class_id,
+        "class_title": cls["title"],
+        "class_image": cls.get("image_url", ""),
+        "instructor_id": user["_id"],
+        "instructor_name": user["name"],
+        "youtube_url": data.youtube_url,
+        "youtube_video_id": video_id,
+        "scheduled_at": data.scheduled_at,
+        "description": data.description or cls.get("description", ""),
+        "status": "scheduled",
+        "viewers": 0,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    result = await db.live_classes.insert_one(live_doc)
+    live_doc["id"] = str(result.inserted_id)
+    live_doc.pop("_id", None)
+    return live_doc
+
+@api_router.get("/live-classes")
+async def get_live_classes(status: Optional[str] = None):
+    query = {}
+    if status:
+        query["status"] = status
+    lives = await db.live_classes.find(query).sort("scheduled_at", -1).to_list(50)
+    for l in lives:
+        l["id"] = str(l.pop("_id"))
+    return lives
+
+@api_router.get("/live-classes/{live_id}")
+async def get_live_class(live_id: str):
+    live = await db.live_classes.find_one({"_id": ObjectId(live_id)})
+    if not live:
+        raise HTTPException(status_code=404, detail="Live class not found")
+    live["id"] = str(live.pop("_id"))
+    return live
+
+@api_router.put("/live-classes/{live_id}/status")
+async def update_live_status(live_id: str, request: Request, user: dict = Depends(get_current_user)):
+    if user["role"] not in ["instructor", "admin"]:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    body = await request.json()
+    new_status = body.get("status", "scheduled")
+    await db.live_classes.update_one({"_id": ObjectId(live_id)}, {"$set": {"status": new_status}})
+    return {"message": f"Status updated to {new_status}"}
 
 # ─── HEALTH CHECK ───
 @api_router.get("/")
